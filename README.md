@@ -10,9 +10,34 @@ Java 25 · Spring Boot 4 · Spring MVC · JPA/Hibernate · H2 · Caffeine Cache 
 
 ## 실행
 ```bash
-gradle bootRun     # 서버 실행
-gradle test        # 동시성 테스트 실행
+./gradlew bootRun     # 서버 실행 (Gradle 설치 불필요, wrapper가 9.4.0을 받아 사용)
+./gradlew test        # 동시성 · 제휴사 API · 호출 제한 테스트
 ```
+
+Docker로 실행:
+```bash
+docker build -t yamyam-server .
+docker run --rm -p 8080:8080 -e YAMYAM_USER_KEY_SALT=change-me yamyam-server
+curl localhost:8080/api/v1/health
+```
+
+## CI/CD
+`main`에 push하거나 PR을 열면 GitHub Actions(`.github/workflows/ci.yml`)가 아래 순서로 실행된다.
+
+```
+테스트 ──▶ 이미지 빌드 ──▶ 스모크 테스트 ──▶ GHCR 푸시 (main만)
+(gradlew test)  (멀티스테이지)   (컨테이너 실제 기동)   (ghcr.io/hwasun-zip/yamyam-server)
+```
+
+- **테스트 실패 시 이미지를 만들지 않는다.** 동시성 테스트(300스레드)와 제휴사 API 테스트가 배포의 관문이다.
+- **"빌드된 이미지"가 아니라 "실제로 뜨는 이미지"만 배포한다.** 컨테이너를 띄워 헬스체크, 추천 API 응답, API 키 없을 때 401인지까지 확인한 뒤 푸시한다.
+- **이미지**: JDK로 빌드하고 JRE만 담은 멀티스테이지 이미지, 비루트 사용자 실행. 의존성 레이어를 분리해 소스만 바뀌면 의존성 다운로드를 건너뛴다.
+- **비밀값은 이미지에 넣지 않는다.** 해시 salt와 제휴사 키 목록은 실행 시 환경변수(`YAMYAM_USER_KEY_SALT`, `YAMYAM_API_KEYS`)로 주입한다.
+- **태그**: 커밋 SHA(`sha-xxxxxxx`)와 `latest`. 어떤 커밋이 배포됐는지 이미지에서 바로 추적할 수 있다.
+
+## 관련 저장소
+- 분석: [yamyam](https://github.com/hwasun-zip/yamyam) — 날씨↔음식 검색량 검증, 예측 모델
+- 서비스: [yamyam-web](https://github.com/hwasun-zip/yamyam-web) — 웹 배포, 사용자 피드백 30건으로 v2·v3 개선
 
 ## 주요 API
 - `GET /api/v1/recommendations?lat=37.4979&lng=127.0276` — 실시간 날씨 기반 맛집 추천
@@ -77,5 +102,9 @@ gradle test        # 동시성 테스트 실행
 - [x] M7 선착순 쿠폰 동시성 제어
 - [x] M8 인증 설계 + 쿠폰 1인 1매 (본인확인 연동은 설계만)
 - [x] M9 제휴사 API 명세 + API 키 인증 · 호출 제한 · 오류 규격
+- [x] M10 Docker 이미지 + GitHub Actions CI (테스트 → 빌드 → 스모크 테스트 → GHCR)
+- [ ] k6 부하 테스트를 CI에 연결 (성능 회귀 감지)
+- [ ] docker-compose로 MySQL 전환
+- [ ] Kubernetes(kind) + Helm 차트 배포, ArgoCD로 GitOps
 - [ ] 위경도 반경 검색 최적화 (공간 인덱스)
 - [ ] MySQL 전환 · Redis 분산락으로 다중 서버 대응
