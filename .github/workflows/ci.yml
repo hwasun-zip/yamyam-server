@@ -47,9 +47,62 @@ jobs:
           path: build/reports/tests/test
           retention-days: 7
 
+  mysql:
+    # H2(메모리 DB)는 잠금 방식이 실제 운영 DB와 달라서, 동시성 결과를 실제 MySQL에서 한 번 더 확인한다.
+    # 같은 테스트 코드를 접속 정보만 바꿔 MySQL 8.4에 돌린다.
+    name: 동시성 테스트 (MySQL 8.4)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: yamyam
+        ports: ["3306:3306"]
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -proot"
+          --health-interval=5s --health-timeout=3s --health-retries=20
+    env:
+      SPRING_DATASOURCE_URL: jdbc:mysql://127.0.0.1:3306/yamyam?rewriteBatchedStatements=true
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: root
+      YAMYAM_SKIP_UNCATEGORIZED: "true"   # 쿠폰 테스트에 필요 없는 음식점 적재를 생략해 시간 단축
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: 쿠폰 동시성 테스트를 MySQL에서 실행
+        run: |
+          ./gradlew test --no-daemon \
+            --tests 'com.yamyam.CouponConcurrencyTest' \
+            --tests 'com.yamyam.CouponOnePerPersonTest'
+
+      - name: 실제로 MySQL에서 돌았는지, 결과 수치 확인
+        if: always()
+        run: |
+          # H2로 잘못 돌았다면 여기서 실패시킨다 (MySQL 드라이버 연결 흔적이 있어야 통과)
+          grep -qh "com.mysql.cj" build/test-results/test/*.xml || { echo "MySQL에 연결한 흔적이 없습니다"; exit 1; }
+          grep -ho "com.mysql.cj[A-Za-z.]*\|Database version[^<,]*" build/test-results/test/*.xml | sort -u | head -5 || true
+          grep -h "\[락 없음\]\|\[원자적\]\|발급\|tests=" build/test-results/test/*.xml | head -20 || true
+
+      - name: 테스트 리포트 업로드 (실패 시 원인 확인용)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-report-mysql
+          path: build/reports/tests/test
+          retention-days: 7
+
   image:
     name: 이미지 빌드 · 스모크 테스트 · 배포
-    needs: test
+    needs: [test, mysql]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
