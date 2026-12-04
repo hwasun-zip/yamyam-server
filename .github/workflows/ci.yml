@@ -113,6 +113,9 @@ jobs:
           echo "운영 지표"
           curl -fsS http://localhost:8080/api/v1/stats; echo
 
+          echo "서버 로그의 날씨 조회 기록 (실제 날씨를 받았는지, 실패했다면 이유)"
+          docker logs yamyam 2>&1 | grep -E "날씨|\[web\]" || true
+
       - name: 실패 시 컨테이너 로그
         if: failure()
         run: docker logs yamyam || true
