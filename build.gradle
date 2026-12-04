@@ -19,6 +19,7 @@ dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-cache'
     implementation 'com.github.ben-manes.caffeine:caffeine'
     runtimeOnly 'com.h2database:h2'
+    runtimeOnly 'com.mysql:mysql-connector-j'   // CI에서 실제 MySQL로 동시성 테스트를 다시 돌릴 때 사용
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
 }
 
