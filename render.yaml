@@ -1,0 +1,23 @@
+# Render 배포 설정 (Blueprint). Render 대시보드에서 New → Blueprint로 이 레포를 고르면 아래대로 만들어진다.
+# 무료 서버: 메모리 512MB, CPU 0.1개, 15분간 요청이 없으면 잠들고 다음 요청에 깨어난다(수십 초).
+# 서버가 자는 동안 웹(yamyam-web)은 브라우저 안 계산으로 대신하므로 사용자는 기다리지 않는다.
+services:
+  - type: web
+    name: yamyam-server
+    runtime: docker
+    plan: free
+    region: singapore            # 한국과 가장 가까운 지역
+    branch: main
+    autoDeployTrigger: checksPass   # GitHub Actions CI(테스트 → 이미지 → 스모크 테스트)를 통과한 커밋만 배포
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: YAMYAM_USER_KEY_SALT
+        generateValue: true      # 쿠폰 사용자 식별값 해시용 비밀값. Render가 무작위로 만들어 레포에 남지 않는다
+      - key: YAMYAM_API_ENV
+        value: test              # 공개 시연용 테스트 키(yk_test_local_demo)로 제휴사 API를 시험할 수 있다
+      - key: YAMYAM_SKIP_UNCATEGORIZED
+        value: "true"            # 추천에 쓰이지 않는 '기타' 음식점을 적재하지 않아 시작 시간과 메모리를 줄인다
+      - key: DB_POOL_SIZE
+        value: "5"
+      - key: JAVA_OPTS
+        value: "-XX:MaxRAMPercentage=60.0 -XX:+UseSerialGC -Xss512k -XX:TieredStopAtLevel=1"

@@ -104,6 +104,15 @@ jobs:
             "http://localhost:8080/api/v1/recommendations?lat=37.4979&lng=127.0276")
           test "$code" = "401" || { echo "예상 401, 실제 $code"; exit 1; }
 
+          echo "웹 전용 API: 키 없이 200, 웹 도메인에 CORS 허용 헤더"
+          curl -fsS -D headers.txt -H "Origin: https://hwasun-zip.github.io" \
+            "http://localhost:8080/api/v1/web/today?lat=37.4979&lng=127.0276" | head -c 500; echo
+          grep -qi "access-control-allow-origin: https://hwasun-zip.github.io" headers.txt \
+            || { echo "CORS 허용 헤더가 없습니다"; cat headers.txt; exit 1; }
+
+          echo "운영 지표"
+          curl -fsS http://localhost:8080/api/v1/stats; echo
+
       - name: 실패 시 컨테이너 로그
         if: failure()
         run: docker logs yamyam || true

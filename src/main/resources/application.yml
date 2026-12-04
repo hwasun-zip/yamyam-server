@@ -4,7 +4,8 @@ spring:
     username: sa
     password:
     hikari:
-      maximum-pool-size: 50
+      # 동시성 테스트(동시 300건)를 위해 기본 50. 메모리가 작은 배포 환경에서는 환경변수로 줄인다
+      maximum-pool-size: ${DB_POOL_SIZE:50}
   jpa:
     hibernate:
       ddl-auto: create-drop
@@ -17,9 +18,9 @@ spring:
   cache:
     type: caffeine
     caffeine:
-      spec: expireAfterWrite=10m,maximumSize=1000
+      spec: expireAfterWrite=10m,maximumSize=1000,recordStats   # recordStats: /api/v1/stats에서 적중률 확인
 server:
-  port: 8080
+  port: ${PORT:8080}   # 배포 환경(Render 등)이 PORT를 정해 주면 그 값을 쓴다
 yamyam:
   # 사용자 식별값 해시용 비밀값. 실제 운영에서는 환경변수로 주입한다.
   user-key-salt: ${YAMYAM_USER_KEY_SALT:local-dev-salt}
@@ -30,3 +31,12 @@ yamyam:
     # 아래는 로컬 시연용: yk_test_local_demo(분당 30) / yk_live_local_demo / yk_test_load_demo(k6 부하 테스트용)
     # 실제 운영에서는 환경변수 YAMYAM_API_KEYS로 주입한다.
     keys: "${YAMYAM_API_KEYS:demo-test:test:30:96fcd51f6610ee8dee967ce7e21779ab1b1f7dd523a408ae644e6b7e115b4966,demo-live:live:600:5cde53accad36ba17256fcac9d318c79b0e972dba805fac8fce66f7b4a17412f,demo-load:test:1000000:24bcb25749e83c2135d528a880289cb6ad542d75a43f1f7a05a355a0155051e7}"
+  data:
+    # 추천에 쓰이지 않는 '기타' 분류 음식점(10,738곳)을 적재하지 않는다.
+    # 추천은 5개 음식 분류만 찾으므로 결과는 같고, 메모리와 CPU가 작은 무료 서버에서 시작 시간이 줄어든다
+    skip-uncategorized: ${YAMYAM_SKIP_UNCATEGORIZED:false}
+  web:
+    # 자체 웹 전용 경로(/api/v1/web/**)를 부를 수 있는 도메인
+    allowed-origins: ${YAMYAM_WEB_ORIGINS:https://hwasun-zip.github.io,http://localhost:8000,http://127.0.0.1:8000}
+    per-ip-per-minute: ${YAMYAM_WEB_PER_IP:30}
+    global-per-minute: ${YAMYAM_WEB_GLOBAL:600}

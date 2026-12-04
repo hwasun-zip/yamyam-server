@@ -1,6 +1,7 @@
 package com.yamyam.config;
 
 import com.yamyam.domain.*;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Component;
@@ -17,8 +18,12 @@ public class DataLoader implements CommandLineRunner {
     private final FoodWeatherModelRepository modelRepo;
     private final CouponRepository couponRepo;
 
-    public DataLoader(RestaurantRepository r, FoodWeatherModelRepository m, CouponRepository c) {
+    private final boolean skipUncategorized;
+
+    public DataLoader(RestaurantRepository r, FoodWeatherModelRepository m, CouponRepository c,
+                      @Value("${yamyam.data.skip-uncategorized:false}") boolean skipUncategorized) {
         this.restaurantRepo = r; this.modelRepo = m; this.couponRepo = c;
+        this.skipUncategorized = skipUncategorized;
     }
 
     @Override
@@ -63,6 +68,7 @@ public class DataLoader implements CommandLineRunner {
                 if (line.isBlank()) continue;
                 List<String> c = parseCsv(line);
                 if (c.size() < 4) continue;
+                if (skipUncategorized && "기타".equals(c.get(1))) continue;   // 추천에 쓰이지 않는 분류
                 Double lat = dOrNull(c.get(2)), lng = dOrNull(c.get(3));
                 if (lat == null || lng == null) continue;
                 batch.add(new Restaurant(c.get(0), c.get(1), lat, lng,

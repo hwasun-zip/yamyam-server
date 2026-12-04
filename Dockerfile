@@ -27,5 +27,7 @@ USER 10001
 ENV YAMYAM_API_ENV=test
 
 EXPOSE 8080
-# 컨테이너 메모리 한도에 맞춰 힙 크기를 잡는다.
-ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75.0", "-jar", "app.jar"]
+# 컨테이너 메모리 한도에 맞춰 힙 크기를 잡는다. 배포 환경에 맞게 JAVA_OPTS로 바꿀 수 있다
+# (예: 메모리 512MB인 Render 무료 서버는 render.yaml에서 힙 비율을 낮추고 가벼운 GC를 쓴다)
+ENV JAVA_OPTS="-XX:MaxRAMPercentage=75.0"
+ENTRYPOINT ["sh", "-c", "exec java $JAVA_OPTS -jar app.jar"]
