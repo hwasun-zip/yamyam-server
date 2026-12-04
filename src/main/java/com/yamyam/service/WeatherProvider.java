@@ -22,7 +22,8 @@ public class WeatherProvider {
     public Weather getWeather(double lat, double lng) {
         // 모델은 '하루 평균 기온, 하루 강수량 합계' 같은 일 단위 날씨로 학습했다.
         // 그래서 지금 이 순간 날씨보다 오늘 시간별 예보를 하루 값으로 묶은 값이 학습 조건에 맞다. (웹과 같은 기준)
-        String common = "?latitude=" + lat + "&longitude=" + lng + "&wind_speed_unit=ms&timezone=Asia%2FSeoul";
+        // RestClient가 주소를 한 번 더 인코딩하므로 '/'를 미리 %2F로 바꾸지 않는다 (바꾸면 %252F가 되어 400 Invalid timezone)
+        String common = "?latitude=" + lat + "&longitude=" + lng + "&wind_speed_unit=ms&timezone=Asia/Seoul";
         try {
             Hourly h = client.get()
                     .uri(BASE + common + "&hourly=temperature_2m,precipitation,relative_humidity_2m,wind_speed_10m&forecast_days=1")
